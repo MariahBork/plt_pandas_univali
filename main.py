@@ -9,7 +9,8 @@ print("Versão do Pandas:", pd.__version__)
 # Certifique-se de que o caminho do arquivo esteja correto  
 try:  
     # Carregar o arquivo CSV  
-    data = pd.read_csv("C:/Users/maria/Downloads/archive/GenshinImpact_30Maret2024_MostRelevant_non995.csv")  
+    CAMINHO_CSV = "GenshinImpact_30Maret2024_MostRelevant_non995.csv"  # mesmo diretorio do script
+    data = pd.read_csv(CAMINHO_CSV)  
     print("Arquivo CSV carregado com sucesso.")  
 except Exception as e:  
     print("Erro ao carregar o arquivo CSV:", e)  
@@ -38,11 +39,15 @@ except KeyError as e:
     print(f"Chave de erro ao calcular a média e desvio: {e}")  
 
 # Filtrar onde a coluna 'sentiment' é igual a 'Positive'  
-filtered_data_simple = data_cleaned[data_cleaned['sentiment'] == 'Positive']  
+SENTIMENTO_POSITIVO = 'POSITIVE'  # o dataset grava o sentimento em maiusculas
+filtered_data_simple = data_cleaned[data_cleaned['sentiment'] == SENTIMENTO_POSITIVO]  
 filtered_data_simple.to_csv('filtered_simple.csv', index=False)  # Salvar como CSV  
 
-# Filtrar onde a coluna 'score' é maior que 4 e 'sentiment' é 'Positive'  
-filtered_data_compound = data_cleaned[(data_cleaned['sentiment'] == 'Positive') & (data_cleaned['score'] > 4)]  
+# Filtrar reviews positivas com nota alta.
+# A coluna 'score' vem normalizada de 0 a 1 (nota dividida por 5), entao
+# o corte equivalente a "acima de 4 estrelas" e 0.8, nao 4.
+NOTA_ALTA = 0.8
+filtered_data_compound = data_cleaned[(data_cleaned['sentiment'] == SENTIMENTO_POSITIVO) & (data_cleaned['score'] >= NOTA_ALTA)]  
 filtered_data_compound.to_csv('filtered_compound.csv', index=False)  # Salvar como CSV  
 
 # Agora tente agrupar por 'sentiment' e calcular a média de 'score'
