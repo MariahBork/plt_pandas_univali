@@ -96,3 +96,72 @@ plt_pandas_univali/
 ---
 
 **Author:** Mariah Bork · Computer Science, Univali
+
+---
+
+## What the analysis found after the fixes
+
+With the two filters working, the numbers finally say something — and the most useful
+finding is that one of the columns does not mean what it looks like.
+
+### `score` is not a star rating
+
+The column is the **confidence of the sentiment model**, from 0 to 1, and it is the same
+number stored inside the `result` column: all 944 rows match to the tenth decimal place.
+It is a copy, not a separate measurement.
+
+That matters because the filter compares it against `0.8`. Since the confidence is almost
+always at the ceiling — the minimum in the whole dataset is `0.5438` and 95.3% of the rows
+are above `0.99` — the cut separates almost nothing:
+
+| | Rows | With `score ≥ 0.8` |
+|---|---|---|
+| POSITIVE | 510 | 508 (99.6%) |
+| **NEGATIVE** | **434** | **431 (99.3%)** |
+
+The negative reviews pass the "high score" filter too, because the column measures the
+model's certainty about its own label, not the quality of the review.
+
+### `thumbsUpCount` is where the signal is
+
+The average marks per review looks similar (61 for negative, 47 for positive). The
+distribution has a long tail, so the average lies. The **median** is what happens to the
+typical review:
+
+| Sentiment | Mean | Median | 90th percentile | Max |
+|---|---|---|---|---|
+| NEGATIVE | 61.0 | **7** | 153 | 2,138 |
+| POSITIVE | 46.8 | **1** | 73 | 3,601 |
+
+A negative review gets marked helpful **seven times more often** than a positive one. One
+single positive review reached 3,601 marks and drags its average up.
+
+### Comparing the date column as text gives the wrong answer
+
+`at` is stored as `dd/mm/aaaa`. As a string, the minimum reads `01/02/2024` and the maximum
+`31/01/2024` — it looks like February comes before January. Converted to a real date, the
+first review is `02/01/2024` and the last is `27/03/2024`.
+
+### Confidence and helpfulness are unrelated
+
+The correlation between `score` and `thumbsUpCount` is about zero. It makes sense: one is
+how sure the model was about its own label, the other is whether a human found the review
+useful.
+
+## Other fixes
+
+- Matplotlib and seaborn are now **optional**: the script computes everything with pandas
+  and only draws if they exist. Before, a missing matplotlib killed it on line 2.
+- The scatter plot **was never saved** — the script only called `plt.show()`, while the
+  README claimed it produced the PNG.
+- `__pycache__/main.cpython-314.pyc` was committed. Removed, with a `.gitignore`.
+- Paths use the script's own directory, so it runs from any folder.
+- `assert len(...) > 0` on both filters: an empty result now fails loudly instead of
+  writing a CSV with only a header.
+
+## See it
+
+> **Live:** https://mariahbork.github.io/plt_pandas_univali/
+
+`index.html` shows the same numbers as charts, with every figure calculated from the CSV
+and cross-checked against it.

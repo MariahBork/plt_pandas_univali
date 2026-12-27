@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Análise de reviews — Genshin Impact</title>
+<style>
+:root{
+  --fundo:#0e1218; --painel:#161d26; --painel2:#1e2833; --linha:#2b3746;
+  --txt:#e9eef5; --cinza:#8b9aab; --acento:#6fa8dc;
+  --pos:#5fb87e; --neg:#d97070; --ouro:#e0b860;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--fundo);color:var(--txt);line-height:1.65;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  padding:0 16px 70px;
+}
+.wrap{max-width:940px;margin:0 auto}
+header{padding:40px 0 8px;text-align:center}
+.eyebrow{
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;
+  letter-spacing:.16em;text-transform:uppercase;color:var(--acento);margin:0 0 12px;
+}
+h1{font-size:clamp(24px,4.2vw,34px);margin:0 0 12px;letter-spacing:-.02em}
+header p{color:var(--cinza);margin:0 auto;max-width:56ch;font-size:15px}
+.pills{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.pill{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;
+  padding:3px 9px;border-radius:5px;background:var(--painel2);
+  border:1px solid var(--linha);color:var(--cinza)}
+
+/* numeros */
+.numeros{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+  gap:10px;margin-top:26px}
+.num{background:var(--painel);border:1px solid var(--linha);border-radius:10px;
+  padding:13px 16px;text-align:center}
+.num-rot{display:block;font-size:9px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--cinza);font-family:ui-monospace,Menlo,Consolas,monospace;margin-bottom:3px}
+.num-val{display:block;font-size:22px;font-weight:700;line-height:1.2}
+.num-sub{display:block;font-size:11px;color:var(--cinza)}
+
+/* secoes */
+.secao{margin-top:38px}
+.secao h2{font-size:17px;margin:0 0 4px;letter-spacing:-.01em}
+.secao .sub{color:var(--cinza);font-size:13.5px;margin:0 0 16px}
+
+/* grafico */
+.graf{background:var(--painel);border:1px solid var(--linha);border-radius:12px;
+  padding:18px 20px}
+.graf h3{font-size:13px;margin:0 0 2px;font-weight:700}
+.graf .nota-g{font-size:11.5px;color:var(--cinza);margin:0 0 14px}
+
+/* barras horizontais */
+.barras{display:flex;flex-direction:column;gap:9px}
+.barra-l{display:grid;grid-template-columns:64px 1fr 56px;gap:9px;align-items:center;
+  font-size:12.5px}
+.barra-l .rot{color:var(--cinza);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px}
+.barra-trilha{background:var(--painel2);border-radius:4px;height:20px;overflow:hidden}
+.barra-preenchida{height:100%;border-radius:4px;display:flex;align-items:center;
+  transition:width .4s ease;min-width:2px}
+.barra-l .valor{text-align:right;font-weight:700;font-size:12.5px}
+.pos{background:var(--pos)} .neg{background:var(--neg)}
+.acento-bg{background:var(--acento)} .ouro-bg{background:var(--ouro)}
+
+/* histograma svg */
+svg{display:block;width:100%;height:auto}
+.eixo{stroke:var(--linha);stroke-width:1}
+.rot-eixo{fill:var(--cinza);font-size:9.5px;
+  font-family:ui-monospace,Menlo,Consolas,monospace}
+
+/* tabela */
+.tabela{width:100%;border-collapse:collapse;font-size:13.5px;
+  background:var(--painel);border-radius:10px;overflow:hidden;margin-top:14px}
+.tabela th{text-align:left;padding:10px 14px;background:var(--painel2);
+  font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--cinza);
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:600}
+.tabela td{padding:9px 14px;border-top:1px solid var(--linha);color:#c8d3e0}
+.tabela td:not(:first-child){font-family:ui-monospace,Menlo,Consolas,monospace;
+  font-size:12.5px;text-align:right}
+.tabela tr.destaque td{background:rgba(224,184,96,.08);font-weight:700;color:var(--ouro)}
+
+/* destaque achado */
+.achado{background:rgba(224,184,96,.09);border:1px solid rgba(224,184,96,.35);
+  border-radius:12px;padding:17px 20px;margin-top:18px}
+.achado h3{margin:0 0 6px;font-size:14.5px;color:var(--ouro)}
+.achado p{margin:0;font-size:14px;color:#d8dfe8}
+.achado p+p{margin-top:9px}
+
+.alerta{background:rgba(217,112,112,.09);border:1px solid rgba(217,112,112,.3);
+  border-radius:12px;padding:16px 19px;margin-top:16px}
+.alerta h3{margin:0 0 5px;font-size:14px;color:var(--neg)}
+.alerta p{margin:0;font-size:13.5px;color:#d3dae3}
+.alerta p+p{margin-top:8px}
+
+code{background:var(--painel2);padding:1px 5px;border-radius:4px;
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;color:var(--acento)}
+
+.nota{margin-top:28px;font-size:12.5px;color:#78838f;text-align:center}
+a{color:var(--acento)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">pandas · análise exploratória</p>
+  <h1>944 reviews de Genshin Impact</h1>
+  <p>O que os números do dataset dizem de verdade — e as duas colunas que enganam
+     quem lê rápido.</p>
+  <div class="pills">
+    <span class="pill">Python</span>
+    <span class="pill">pandas</span>
+    <span class="pill">944 linhas</span>
+    <span class="pill">14 colunas</span>
+  </div>
+</header>
+
+<div class="numeros">
+  <div class="num"><span class="num-rot">Reviews</span><span class="num-val" id="n-total">—</span></div>
+  <div class="num"><span class="num-rot">Positivas</span><span class="num-val" id="n-pos" style="color:var(--pos)">—</span></div>
+  <div class="num"><span class="num-rot">Negativas</span><span class="num-val" id="n-neg" style="color:var(--neg)">—</span></div>
+  <div class="num"><span class="num-rot">Período</span><span class="num-val">3 meses</span><span class="num-sub">jan a mar 2024</span></div>
+</div>
+
+<!-- ================= 1. sentimento ================= -->
+<section class="secao">
+  <h2>Como o sentimento se divide</h2>
+  <p class="sub">A coluna <code>sentiment</code> é o resultado do modelo: POSITIVE ou NEGATIVE.
+     A maioria é positiva, mas por pouco.</p>
+
+  <div class="graf">
+    <h3>Reviews por sentimento</h3>
+    <p class="nota-g">Contagem absoluta das 944 reviews.</p>
+    <div class="barras" id="g-sentimento"></div>
+  </div>
+</section>
+
+<!-- ================= 2. o achado do score ================= -->
+<section class="secao">
+  <h2>A coluna que não é o que parece</h2>
+  <p class="sub">Essa é a parte que muda a leitura do trabalho inteiro.</p>
+
+  <div class="alerta">
+    <h3>⚠ <code>score</code> não é nota de estrelas</h3>
+    <p>É a <strong>confiança do modelo de sentimento</strong>, de 0 a 1. O valor vai de
+       <span id="s-min">—</span> a <span id="s-max">—</span>: nunca chega perto de zero,
+       porque o modelo nunca ficou em dúvida.</p>
+    <p>E é literalmente o mesmo número que está guardado dentro da coluna
+       <code>result</code>: conferi as 944 linhas e todas batem na décima casa decimal.
+       Ou seja, é uma cópia, não uma medida nova.</p>
+  </div>
+
+  <div class="graf" style="margin-top:16px">
+    <h3>Distribuição da confiança</h3>
+    <p class="nota-g">Todas as 944 reviews caem no canto direito. Quase tudo tem confiança acima de 0,99.</p>
+    <div id="g-hist"></div>
+  </div>
+
+  <div class="graf" style="margin-top:14px">
+    <h3>Confiança média por sentimento</h3>
+    <p class="nota-g">A diferença entre os dois é de <strong>0,0013</strong>. Visualmente
+       impressiona; numericamente é ruído.</p>
+    <div class="barras" id="g-confianca"></div>
+  </div>
+
+  <div class="achado">
+    <h3>E aqui está o efeito prático</h3>
+    <p>O work filtra "positivas com nota alta" usando <code>score ≥ 0,8</code>. Como a
+       confiança é sempre altíssima, esse filtro <strong>quase não filtra nada</strong>:
+       <span id="a-pos">—</span></p>
+    <p>E o número que expõe o problema: <span id="a-neg">—</span>. Se o corte fosse por nota,
+       as negativas não deveriam passar. Passam porque a coluna mede outra coisa.</p>
+  </div>
+</section>
+
+<!-- ================= 3. o achado real ================= -->
+<section class="secao">
+  <h2>O achado que o gráfico escondia</h2>
+  <p class="sub">A coluna que carrega informação de verdade é <code>thumbsUpCount</code>.</p>
+
+  <div class="achado">
+    <h3>Review negativa recebe 7× mais "útil" que a positiva</h3>
+    <p>Mediana: <strong>7</strong> para negativa contra <strong>1</strong> para positiva.
+       Um leitor de app store marca a review negativa como útil muito mais vezes.</p>
+    <p>Quem olhasse só a <em>média</em> veria 61 contra 47 — parece pouco. A média engana
+       porque a distribuição tem cauda longa: uma única review positiva chegou a
+       <strong>3.601</strong> marcações e puxa tudo para cima. A mediana mostra o que
+       acontece no caso típico.</p>
+  </div>
+
+  <table class="tabela">
+    <thead>
+      <tr><th>Sentimento</th><th>Média</th><th>Mediana</th><th>90% abaixo de</th><th>Máximo</th></tr>
+    </thead>
+    <tbody id="t-engaj"></tbody>
+  </table>
+
+  <div class="graf" style="margin-top:16px">
+    <h3>Mediana de "marcaram como útil"</h3>
+    <p class="nota-g">Barras na mesma escala. Aqui a diferença aparece de verdade.</p>
+    <div class="barras" id="g-mediana"></div>
+  </div>
+</section>
+
+<!-- ================= 4. tempo ================= -->
+<section class="secao">
+  <h2>O período</h2>
+  <p class="sub">A coluna <code>at</code> vem como texto <code>dd/mm/aaaa</code> — e isso
+     quebra a ordenação se alguém comparar como texto.</p>
+
+  <div class="graf">
+    <h3>Reviews por mês</h3>
+    <p class="nota-g">O volume cresce todo mês. Janeiro tem menos porque o dataset começa no dia 2.</p>
+    <div class="barras" id="g-mes"></div>
+  </div>
+
+  <div class="alerta" style="margin-top:14px">
+    <h3>⚠ Comparar datas como texto dá a resposta errada</h3>
+    <p>Lendo <code>at</code> como string, o menor valor sai <code>01/02/2024</code> e o maior
+       <code>31/01/2024</code>. Parece que fevereiro vem antes de janeiro.</p>
+    <p>Convertendo para data de verdade, a primeira review é <strong>02/01/2024</strong> e a
+       última <strong>27/03/2024</strong>. Com formato <code>dd/mm</code>, a ordem alfabética
+       troca dia com mês.</p>
+  </div>
+</section>
+
+<!-- ================= 5. dispersao ================= -->
+<section class="secao">
+  <h2>Confiança contra engajamento</h2>
+  <p class="sub">Existe relação entre "o modelo teve certeza" e "as pessoas acharam útil"?</p>
+
+  <div class="graf">
+    <h3>Dispersão · 400 reviews sorteadas</h3>
+    <p class="nota-g">Eixo vertical em escala logarítmica, senão a cauda até 3.601 achata tudo.</p>
+    <div id="g-scatter"></div>
+  </div>
+
+  <div class="achado" style="margin-top:14px">
+    <h3>Não existe relação</h3>
+    <p>Correlação entre confiança e marcações: <strong>≈ 0</strong>. A nuvem não forma
+       nenhuma tendência. Faz sentido: a confiança mede o quanto o modelo teve certeza do
+       próprio rótulo, e isso não tem por que influenciar se um humano achou a review útil.</p>
+  </div>
+</section>
+
+<!-- ================= metodo ================= -->
+<section class="secao">
+  <h2>Como a análise foi feita</h2>
+  <p class="sub">O script em Python, com o que mudou.</p>
+
+  <table class="tabela">
+    <thead><tr><th>Etapa</th><th>O que faz</th></tr></thead>
+    <tbody>
+      <tr><td>Carregar</td><td>read_csv</td></tr>
+      <tr><td>Limpar</td><td>to_numeric + dropna</td></tr>
+      <tr><td>Resumir</td><td>mean, std, value_counts</td></tr>
+      <tr><td>Filtrar</td><td>sentiment == POSITIVE</td></tr>
+      <tr><td>Recortar</td><td>e score ≥ 0,8</td></tr>
+      <tr><td>Tempo</td><td>to_datetime + to_period</td></tr>
+      <tr><td>Engajamento</td><td>groupby + mediana + quantil</td></tr>
+    </tbody>
+  </table>
+
+  <div class="alerta" style="margin-top:16px">
+    <h3>Duas proteções acrescentadas</h3>
+    <p><strong>Assert no resultado:</strong> um filtro que não casa nenhuma linha passava
+       silenciosamente e gerava CSV só com cabeçalho. Agora <code>assert len(...) > 0</code>
+       falha na hora.</p>
+    <p><strong>Caminhos absolutos:</strong> o script usa o próprio diretório, então roda de
+       qualquer pasta sem editar caminho.</p>
+  </div>
+</section>
+
+<p class="nota">
+  Análise feita com pandas sobre o dataset de reviews.
+  <br>
+  <a href="https://github.com/MariahBork/plt_pandas_univali">Código no GitHub</a>
+</p>
+
+</div>
+
+<script>
+// dados calculados pelo script Python e embutidos aqui
+const D = {"total": 944, "porSentimento": {"NEGATIVE": 434, "POSITIVE": 510}, "confiancaMedia": {"NEGATIVE": 0.994381, "POSITIVE": 0.995719}, "scoreMin": 0.543776, "scoreMax": 0.999515, "thumbsMedia": 53.3, "engajamento": {"NEGATIVE": {"media": 61.0, "mediana": 7.0, "p90": 153.1, "max": 2138.0}, "POSITIVE": {"media": 46.8, "mediana": 1.0, "p90": 73.2, "max": 3601.0}}, "porMes": {"2024-01": 171, "2024-02": 340, "2024-03": 433}, "histConfianca": [{"de": 0.5, "ate": 0.525, "n": 0}, {"de": 0.525, "ate": 0.55, "n": 3}, {"de": 0.55, "ate": 0.575, "n": 0}, {"de": 0.575, "ate": 0.6, "n": 1}, {"de": 0.6, "ate": 0.625, "n": 0}, {"de": 0.625, "ate": 0.65, "n": 0}, {"de": 0.65, "ate": 0.675, "n": 0}, {"de": 0.675, "ate": 0.7, "n": 0}, {"de": 0.7, "ate": 0.725, "n": 0}, {"de": 0.725, "ate": 0.75, "n": 0}, {"de": 0.75, "ate": 0.775, "n": 1}, {"de": 0.775, "ate": 0.8, "n": 0}, {"de": 0.8, "ate": 0.825, "n": 2}, {"de": 0.825, "ate": 0.85, "n": 1}, {"de": 0.85, "ate": 0.875, "n": 0}, {"de": 0.875, "ate": 0.9, "n": 1}, {"de": 0.9, "ate": 0.925, "n": 0}, {"de": 0.925, "ate": 0.95, "n": 0}, {"de": 0.95, "ate": 0.975, "n": 6}, {"de": 0.975, "ate": 1.0, "n": 929}], "dispersao": [{"x": 0.99564, "y": 9, "s": "POSITIVE"}, {"x": 0.99885, "y": 0, "s": "POSITIVE"}, {"x": 0.54378, "y": 1, "s": "POSITIVE"}, {"x": 0.99855, "y": 516, "s": "POSITIVE"}, {"x": 0.99949, "y": 2, "s": "NEGATIVE"}, {"x": 0.99043, "y": 151, "s": "POSITIVE"}, {"x": 0.99889, "y": 2, "s": "POSITIVE"}, {"x": 0.99873, "y": 1, "s": "NEGATIVE"}, {"x": 0.99891, "y": 0, "s": "POSITIVE"}, {"x": 0.99881, "y": 75, "s": "POSITIVE"}, {"x": 0.99891, "y": 11, "s": "POSITIVE"}, {"x": 0.99951, "y": 206, "s": "NEGATIVE"}, {"x": 0.99887, "y": 1165, "s": "POSITIVE"}, {"x": 0.99883, "y": 0, "s": "POSITIVE"}, {"x": 0.99889, "y": 1, "s": "POSITIVE"}, {"x": 0.99772, "y": 5, "s": "NEGATIVE"}, {"x": 0.99893, "y": 195, "s": "POSITIVE"}, {"x": 0.99712, "y": 0, "s": "POSITIVE"}, {"x": 0.99839, "y": 23, "s": "POSITIVE"}, {"x": 0.9993, "y": 212, "s": "NEGATIVE"}, {"x": 0.99409, "y": 24, "s": "POSITIVE"}, {"x": 0.95571, "y": 1, "s": "POSITIVE"}, {"x": 0.99874, "y": 1, "s": "POSITIVE"}, {"x": 0.99889, "y": 0, "s": "POSITIVE"}, {"x": 0.99882, "y": 2, "s": "POSITIVE"}, {"x": 0.9995, "y": 1, "s": "NEGATIVE"}, {"x": 0.9994, "y": 37, "s": "NEGATIVE"}, {"x": 0.99871, "y": 0, "s": "POSITIVE"}, {"x": 0.99951, "y": 3, "s": "NEGATIVE"}, {"x": 0.99854, "y": 17, "s": "NEGATIVE"}, {"x": 0.99946, "y": 227, "s": "NEGATIVE"}, {"x": 0.99924, "y": 0, "s": "NEGATIVE"}, {"x": 0.99888, "y": 62, "s": "POSITIVE"}, {"x": 0.99885, "y": 787, "s": "POSITIVE"}, {"x": 0.99893, "y": 2, "s": "POSITIVE"}, {"x": 0.99836, "y": 0, "s": "POSITIVE"}, {"x": 0.9995, "y": 523, "s": "NEGATIVE"}, {"x": 0.99951, "y": 5, "s": "NEGATIVE"}, {"x": 0.99457, "y": 90, "s": "NEGATIVE"}, {"x": 0.99892, "y": 7, "s": "POSITIVE"}, {"x": 0.99881, "y": 235, "s": "POSITIVE"}, {"x": 0.99862, "y": 2, "s": "POSITIVE"}, {"x": 0.99931, "y": 3, "s": "NEGATIVE"}, {"x": 0.99892, "y": 1, "s": "POSITIVE"}, {"x": 0.99948, "y": 0, "s": "NEGATIVE"}, {"x": 0.99812, "y": 1, "s": "NEGATIVE"}, {"x": 0.99872, "y": 3, "s": "POSITIVE"}, {"x": 0.99927, "y": 6, "s": "NEGATIVE"}, {"x": 0.99951, "y": 125, "s": "NEGATIVE"}, {"x": 0.99891, "y": 0, "s": "POSITIVE"}, {"x": 0.99893, "y": 268, "s": "POSITIVE"}, {"x": 0.99948, "y": 1, "s": "NEGATIVE"}, {"x": 0.99948, "y": 12, "s": "NEGATIVE"}, {"x": 0.9966, "y": 438, "s": "POSITIVE"}, {"x": 0.99892, "y": 11, "s": "POSITIVE"}, {"x": 0.9866, "y": 0, "s": "POSITIVE"}, {"x": 0.99872, "y": 0, "s": "POSITIVE"}, {"x": 0.99893, "y": 0, "s": "POSITIVE"}, {"x": 0.99876, "y": 46, "s": "POSITIVE"}, {"x": 0.99892, "y": 169, "s": "POSITIVE"}, {"x": 0.99882, "y": 281, "s": "POSITIVE"}, {"x": 0.99892, "y": 88, "s": "POSITIVE"}, {"x": 0.99872, "y": 0, "s": "POSITIVE"}, {"x": 0.99936, "y": 5, "s": "NEGATIVE"}, {"x": 0.98012, "y": 1, "s": "NEGATIVE"}, {"x": 0.99715, "y": 0, "s": "POSITIVE"}, {"x": 0.99881, "y": 6, "s": "POSITIVE"}, {"x": 0.9995, "y": 9, "s": "NEGATIVE"}, {"x": 0.99891, "y": 8, "s": "POSITIVE"}, {"x": 0.99784, "y": 72, "s": "NEGATIVE"}, {"x": 0.99884, "y": 1990, "s": "POSITIVE"}, {"x": 0.99893, "y": 0, "s": "POSITIVE"}, {"x": 0.99893, "y": 7, "s": "POSITIVE"}, {"x": 0.99951, "y": 11, "s": "NEGATIVE"}, {"x": 0.99885, "y": 0, "s": "POSITIVE"}, {"x": 0.99949, "y": 42, "s": "NEGATIVE"}, {"x": 0.99886, "y": 0, "s": "POSITIVE"}, {"x": 0.99776, "y": 8, "s": "POSITIVE"}, {"x": 0.98749, "y": 0, "s": "NEGATIVE"}, {"x": 0.99896, "y": 3, "s": "NEGATIVE"}, {"x": 0.99951, "y": 8, "s": "NEGATIVE"}, {"x": 0.99877, "y": 0, "s": "POSITIVE"}, {"x": 0.9995, "y": 86, "s": "NEGATIVE"}, {"x": 0.99888, "y": 0, "s": "POSITIVE"}, {"x": 0.99889, "y": 1, "s": "POSITIVE"}, {"x": 0.98893, "y": 2138, "s": "NEGATIVE"}, {"x": 0.99892, "y": 1, "s": "POSITIVE"}, {"x": 0.99893, "y": 7, "s": "POSITIVE"}, {"x": 0.99951, "y": 66, "s": "NEGATIVE"}, {"x": 0.99948, "y": 1, "s": "NEGATIVE"}, {"x": 0.99886, "y": 0, "s": "POSITIVE"}, {"x": 0.99891, "y": 1, "s": "POSITIVE"}, {"x": 0.99894, "y": 68, "s": "POSITIVE"}, {"x": 0.9995, "y": 65, "s": "NEGATIVE"}, {"x": 0.99888, "y": 72, "s": "POSITIVE"}, {"x": 0.99924, "y": 63, "s": "NEGATIVE"}, {"x": 0.99885, "y": 1, "s": "POSITIVE"}, {"x": 0.99879, "y": 131, "s": "NEGATIVE"}, {"x": 0.99634, "y": 41, "s": "POSITIVE"}, {"x": 0.99704, "y": 9, "s": "NEGATIVE"}, {"x": 0.99889, "y": 0, "s": "POSITIVE"}, {"x": 0.9995, "y": 620, "s": "NEGATIVE"}, {"x": 0.99887, "y": 9, "s": "POSITIVE"}, {"x": 0.99846, "y": 0, "s": "NEGATIVE"}, {"x": 0.99893, "y": 1, "s": "POSITIVE"}, {"x": 0.9989, "y": 2, "s": "POSITIVE"}, {"x": 0.9994, "y": 182, "s": "NEGATIVE"}, {"x": 0.9995, "y": 5, "s": "NEGATIVE"}, {"x": 0.9995, "y": 61, "s": "NEGATIVE"}, {"x": 0.9995, "y": 4, "s": "NEGATIVE"}, {"x": 0.9989, "y": 3, "s": "NEGATIVE"}, {"x": 0.9995, "y": 271, "s": "NEGATIVE"}, {"x": 0.99841, "y": 0, "s": "POSITIVE"}, {"x": 0.99795, "y": 0, "s": "POSITIVE"}, {"x": 0.99942, "y": 1, "s": "NEGATIVE"}, {"x": 0.99884, "y": 0, "s": "POSITIVE"}, {"x": 0.99951, "y": 5, "s": "NEGATIVE"}, {"x": 0.99951, "y": 3, "s": "NEGATIVE"}, {"x": 0.9924, "y": 4, "s": "NEGATIVE"}, {"x": 0.99905, "y": 1, "s": "NEGATIVE"}, {"x": 0.99951, "y": 9, "s": "NEGATIVE"}, {"x": 0.99855, "y": 0, "s": "POSITIVE"}, {"x": 0.9995, "y": 10, "s": "NEGATIVE"}, {"x": 0.9995, "y": 2, "s": "NEGATIVE"}, {"x": 0.99947, "y": 4, "s": "NEGATIVE"}, {"x": 0.9989, "y": 2, "s": "POSITIVE"}, {"x": 0.99943, "y": 1, "s": "NEGATIVE"}, {"x": 0.99951, "y": 57, "s": "NEGATIVE"}, {"x": 0.99892, "y": 0, "s": "POSITIVE"}, {"x": 0.99415, "y": 0, "s": "POSITIVE"}, {"x": 0.99887, "y": 1, "s": "POSITIVE"}, {"x": 0.99951, "y": 39, "s": "NEGATIVE"}, {"x": 0.99951, "y": 39, "s": "NEGATIVE"}, {"x": 0.99454, "y": 1248, "s": "NEGATIVE"}, {"x": 0.99881, "y": 1, "s": "POSITIVE"}, {"x": 0.99949, "y": 15, "s": "NEGATIVE"}, {"x": 0.99944, "y": 8, "s": "NEGATIVE"}, {"x": 0.99894, "y": 3, "s": "POSITIVE"}, {"x": 0.99806, "y": 3, "s": "NEGATIVE"}, {"x": 0.99509, "y": 6, "s": "POSITIVE"}, {"x": 0.9985, "y": 1, "s": "POSITIVE"}, {"x": 0.99887, "y": 3, "s": "POSITIVE"}, {"x": 0.98786, "y": 1, "s": "POSITIVE"}, {"x": 0.99894, "y": 1, "s": "POSITIVE"}, {"x": 0.99869, "y": 405, "s": "POSITIVE"}, {"x": 0.99947, "y": 176, "s": "NEGATIVE"}, {"x": 0.99842, "y": 1, "s": "POSITIVE"}, {"x": 0.99891, "y": 0, "s": "POSITIVE"}, {"x": 0.9995, "y": 3, "s": "NEGATIVE"}, {"x": 0.98489, "y": 16, "s": "POSITIVE"}, {"x": 0.99934, "y": 5, "s": "NEGATIVE"}, {"x": 0.98921, "y": 0, "s": "POSITIVE"}, {"x": 0.99893, "y": 0, "s": "POSITIVE"}, {"x": 0.9989, "y": 5, "s": "POSITIVE"}, {"x": 0.99888, "y": 2, "s": "POSITIVE"}, {"x": 0.9995, "y": 0, "s": "NEGATIVE"}, {"x": 0.99766, "y": 15, "s": "POSITIVE"}, {"x": 0.99887, "y": 0, "s": "POSITIVE"}, {"x": 0.58007, "y": 8, "s": "NEGATIVE"}, {"x": 0.99893, "y": 2, "s": "POSITIVE"}, {"x": 0.99879, "y": 0, "s": "POSITIVE"}, {"x": 0.99926, "y": 8, "s": "NEGATIVE"}, {"x": 0.99326, "y": 6, "s": "NEGATIVE"}, {"x": 0.99949, "y": 5, "s": "NEGATIVE"}, {"x": 0.99555, "y": 42, "s": "POSITIVE"}, {"x": 0.99887, "y": 0, "s": "POSITIVE"}, {"x": 0.99933, "y": 3, "s": "NEGATIVE"}, {"x": 0.99882, "y": 0, "s": "POSITIVE"}, {"x": 0.9989, "y": 0, "s": "POSITIVE"}, {"x": 0.99891, "y": 5, "s": "POSITIVE"}, {"x": 0.98284, "y": 1, "s": "POSITIVE"}, {"x": 0.99873, "y": 0, "s": "POSITIVE"}, {"x": 0.99917, "y": 0, "s": "NEGATIVE"}, {"x": 0.99893, "y": 234, "s": "POSITIVE"}, {"x": 0.99843, "y": 1, "s": "POSITIVE"}, {"x": 0.99886, "y": 56, "s": "NEGATIVE"}, {"x": 0.99951, "y": 18, "s": "NEGATIVE"}, {"x": 0.99712, "y": 3, "s": "POSITIVE"}, {"x": 0.99885, "y": 0, "s": "POSITIVE"}, {"x": 0.98345, "y": 78, "s": "NEGATIVE"}, {"x": 0.9989, "y": 1, "s": "POSITIVE"}, {"x": 0.9995, "y": 14, "s": "NEGATIVE"}, {"x": 0.9995, "y": 109, "s": "NEGATIVE"}, {"x": 0.99892, "y": 0, "s": "POSITIVE"}, {"x": 0.99829, "y": 0, "s": "NEGATIVE"}, {"x": 0.9995, "y": 3, "s": "NEGATIVE"}, {"x": 0.99883, "y": 0, "s": "POSITIVE"}, {"x": 0.99867, "y": 23, "s": "POSITIVE"}, {"x": 0.99912, "y": 28, "s": "NEGATIVE"}, {"x": 0.99865, "y": 0, "s": "POSITIVE"}, {"x": 0.99943, "y": 0, "s": "NEGATIVE"}, {"x": 0.996, "y": 3, "s": "NEGATIVE"}, {"x": 0.99887, "y": 9, "s": "NEGATIVE"}, {"x": 0.99893, "y": 0, "s": "POSITIVE"}, {"x": 0.99951, "y": 14, "s": "NEGATIVE"}, {"x": 0.9995, "y": 2, "s": "NEGATIVE"}, {"x": 0.99931, "y": 33, "s": "NEGATIVE"}, {"x": 0.99791, "y": 12, "s": "POSITIVE"}, {"x": 0.9988, "y": 36, "s": "POSITIVE"}, {"x": 0.9995, "y": 8, "s": "NEGATIVE"}, {"x": 0.99799, "y": 0, "s": "POSITIVE"}, {"x": 0.99248, "y": 5, "s": "NEGATIVE"}, {"x": 0.99891, "y": 0, "s": "POSITIVE"}, {"x": 0.99727, "y": 8, "s": "NEGATIVE"}, {"x": 0.99893, "y": 4, "s": "POSITIVE"}, {"x": 0.99951, "y": 138, "s": "NEGATIVE"}, {"x": 0.99894, "y": 384, "s": "POSITIVE"}, {"x": 0.99893, "y": 2, "s": "POSITIVE"}, {"x": 0.986, "y": 1, "s": "NEGATIVE"}, {"x": 0.98684, "y": 12, "s": "POSITIVE"}, {"x": 0.9989, "y": 2, "s": "POSITIVE"}, {"x": 0.9995, "y": 3, "s": "NEGATIVE"}, {"x": 0.99938, "y": 0, "s": "NEGATIVE"}, {"x": 0.99951, "y": 1, "s": "NEGATIVE"}, {"x": 0.9995, "y": 5, "s": "NEGATIVE"}, {"x": 0.99807, "y": 4, "s": "POSITIVE"}, {"x": 0.99875, "y": 3, "s": "POSITIVE"}, {"x": 0.9995, "y": 1, "s": "NEGATIVE"}, {"x": 0.99875, "y": 1, "s": "POSITIVE"}, {"x": 0.99753, "y": 91, "s": "NEGATIVE"}, {"x": 0.99874, "y": 188, "s": "POSITIVE"}, {"x": 0.99211, "y": 64, "s": "NEGATIVE"}, {"x": 0.9995, "y": 10, "s": "NEGATIVE"}, {"x": 0.99855, "y": 0, "s": "POSITIVE"}, {"x": 0.99891, "y": 48, "s": "POSITIVE"}, {"x": 0.99893, "y": 1, "s": "POSITIVE"}, {"x": 0.99889, "y": 1, "s": "POSITIVE"}, {"x": 0.99858, "y": 32, "s": "POSITIVE"}, {"x": 0.99892, "y": 14, "s": "POSITIVE"}, {"x": 0.99784, "y": 0, "s": "NEGATIVE"}, {"x": 0.99889, "y": 2, "s": "POSITIVE"}, {"x": 0.9995, "y": 32, "s": "NEGATIVE"}, {"x": 0.99951, "y": 94, "s": "NEGATIVE"}, {"x": 0.89348, "y": 18, "s": "POSITIVE"}, {"x": 0.9995, "y": 8, "s": "NEGATIVE"}, {"x": 0.99754, "y": 0, "s": "POSITIVE"}, {"x": 0.99771, "y": 73, "s": "POSITIVE"}, {"x": 0.99948, "y": 5, "s": "NEGATIVE"}, {"x": 0.99945, "y": 1, "s": "NEGATIVE"}, {"x": 0.99859, "y": 308, "s": "POSITIVE"}, {"x": 0.99888, "y": 0, "s": "POSITIVE"}, {"x": 0.99892, "y": 1, "s": "POSITIVE"}, {"x": 0.99893, "y": 0, "s": "POSITIVE"}, {"x": 0.99947, "y": 1, "s": "NEGATIVE"}, {"x": 0.99899, "y": 6, "s": "NEGATIVE"}, {"x": 0.96814, "y": 0, "s": "POSITIVE"}, {"x": 0.9995, "y": 13, "s": "NEGATIVE"}, {"x": 0.99872, "y": 0, "s": "POSITIVE"}, {"x": 0.99887, "y": 6, "s": "POSITIVE"}, {"x": 0.99949, "y": 14, "s": "NEGATIVE"}, {"x": 0.99951, "y": 88, "s": "NEGATIVE"}, {"x": 0.99884, "y": 1, "s": "NEGATIVE"}, {"x": 0.9884, "y": 74, "s": "NEGATIVE"}, {"x": 0.99892, "y": 0, "s": "POSITIVE"}, {"x": 0.99087, "y": 0, "s": "NEGATIVE"}, {"x": 0.9985, "y": 3, "s": "POSITIVE"}, {"x": 0.99951, "y": 98, "s": "NEGATIVE"}, {"x": 0.9995, "y": 1, "s": "NEGATIVE"}, {"x": 0.9995, "y": 40, "s": "NEGATIVE"}, {"x": 0.99894, "y": 9, "s": "POSITIVE"}, {"x": 0.98793, "y": 850, "s": "POSITIVE"}, {"x": 0.99192, "y": 6, "s": "POSITIVE"}, {"x": 0.99883, "y": 0, "s": "POSITIVE"}, {"x": 0.99949, "y": 4, "s": "NEGATIVE"}, {"x": 0.99872, "y": 2, "s": "NEGATIVE"}, {"x": 0.99893, "y": 1, "s": "POSITIVE"}, {"x": 0.9995, "y": 12, "s": "NEGATIVE"}, {"x": 0.99102, "y": 13, "s": "POSITIVE"}, {"x": 0.99882, "y": 0, "s": "POSITIVE"}, {"x": 0.99923, "y": 0, "s": "NEGATIVE"}, {"x": 0.99775, "y": 56, "s": "POSITIVE"}, {"x": 0.99889, "y": 1, "s": "POSITIVE"}, {"x": 0.99894, "y": 53, "s": "POSITIVE"}, {"x": 0.75078, "y": 1, "s": "POSITIVE"}, {"x": 0.96319, "y": 0, "s": "POSITIVE"}, {"x": 0.99878, "y": 3, "s": "POSITIVE"}, {"x": 0.99943, "y": 4, "s": "NEGATIVE"}, {"x": 0.99951, "y": 384, "s": "NEGATIVE"}, {"x": 0.99936, "y": 4, "s": "NEGATIVE"}, {"x": 0.99949, "y": 2, "s": "NEGATIVE"}, {"x": 0.99888, "y": 2, "s": "POSITIVE"}, {"x": 0.9995, "y": 1406, "s": "NEGATIVE"}, {"x": 0.99891, "y": 0, "s": "POSITIVE"}, {"x": 0.99891, "y": 3, "s": "POSITIVE"}, {"x": 0.99949, "y": 8, "s": "NEGATIVE"}, {"x": 0.99894, "y": 38, "s": "POSITIVE"}, {"x": 0.99951, "y": 68, "s": "NEGATIVE"}, {"x": 0.99888, "y": 0, "s": "POSITIVE"}, {"x": 0.99854, "y": 3, "s": "NEGATIVE"}, {"x": 0.99817, "y": 0, "s": "POSITIVE"}, {"x": 0.99717, "y": 0, "s": "NEGATIVE"}, {"x": 0.99894, "y": 4, "s": "POSITIVE"}, {"x": 0.9995, "y": 3, "s": "NEGATIVE"}, {"x": 0.99382, "y": 2, "s": "POSITIVE"}, {"x": 0.9931, "y": 3, "s": "NEGATIVE"}, {"x": 0.99951, "y": 994, "s": "NEGATIVE"}, {"x": 0.99664, "y": 0, "s": "NEGATIVE"}, {"x": 0.99949, "y": 10, "s": "NEGATIVE"}, {"x": 0.99889, "y": 11, "s": "POSITIVE"}, {"x": 0.99891, "y": 1, "s": "POSITIVE"}, {"x": 0.99883, "y": 195, "s": "POSITIVE"}, {"x": 0.9988, "y": 423, "s": "POSITIVE"}, {"x": 0.99894, "y": 2, "s": "POSITIVE"}, {"x": 0.99951, "y": 13, "s": "NEGATIVE"}, {"x": 0.9989, "y": 28, "s": "POSITIVE"}, {"x": 0.99951, "y": 63, "s": "NEGATIVE"}, {"x": 0.99609, "y": 1, "s": "POSITIVE"}, {"x": 0.99598, "y": 49, "s": "POSITIVE"}, {"x": 0.99891, "y": 0, "s": "POSITIVE"}, {"x": 0.99951, "y": 16, "s": "NEGATIVE"}, {"x": 0.99883, "y": 0, "s": "POSITIVE"}, {"x": 0.99884, "y": 117, "s": "POSITIVE"}, {"x": 0.9995, "y": 9, "s": "NEGATIVE"}, {"x": 0.99883, "y": 16, "s": "POSITIVE"}, {"x": 0.99876, "y": 1, "s": "POSITIVE"}, {"x": 0.99951, "y": 2, "s": "NEGATIVE"}, {"x": 0.99869, "y": 14, "s": "POSITIVE"}, {"x": 0.99893, "y": 1, "s": "POSITIVE"}, {"x": 0.99875, "y": 3, "s": "POSITIVE"}, {"x": 0.99893, "y": 0, "s": "POSITIVE"}, {"x": 0.99889, "y": 0, "s": "POSITIVE"}, {"x": 0.99883, "y": 19, "s": "POSITIVE"}, {"x": 0.99951, "y": 83, "s": "NEGATIVE"}, {"x": 0.99951, "y": 782, "s": "NEGATIVE"}, {"x": 0.99875, "y": 13, "s": "POSITIVE"}, {"x": 0.99846, "y": 1, "s": "POSITIVE"}, {"x": 0.99879, "y": 574, "s": "POSITIVE"}, {"x": 0.99818, "y": 0, "s": "POSITIVE"}, {"x": 0.99951, "y": 15, "s": "NEGATIVE"}, {"x": 0.99785, "y": 1, "s": "POSITIVE"}, {"x": 0.99951, "y": 330, "s": "NEGATIVE"}, {"x": 0.99943, "y": 5, "s": "NEGATIVE"}, {"x": 0.99886, "y": 2, "s": "POSITIVE"}, {"x": 0.9995, "y": 4, "s": "NEGATIVE"}, {"x": 0.99885, "y": 55, "s": "POSITIVE"}, {"x": 0.99893, "y": 1, "s": "POSITIVE"}, {"x": 0.99668, "y": 29, "s": "POSITIVE"}, {"x": 0.99894, "y": 0, "s": "POSITIVE"}, {"x": 0.99947, "y": 0, "s": "NEGATIVE"}, {"x": 0.98246, "y": 1, "s": "POSITIVE"}, {"x": 0.98466, "y": 4, "s": "POSITIVE"}, {"x": 0.99866, "y": 0, "s": "POSITIVE"}, {"x": 0.99855, "y": 47, "s": "POSITIVE"}, {"x": 0.99886, "y": 1, "s": "POSITIVE"}, {"x": 0.9995, "y": 1, "s": "NEGATIVE"}, {"x": 0.99936, "y": 6, "s": "NEGATIVE"}, {"x": 0.99884, "y": 3, "s": "POSITIVE"}, {"x": 0.99842, "y": 33, "s": "POSITIVE"}, {"x": 0.9995, "y": 62, "s": "NEGATIVE"}, {"x": 0.99731, "y": 4, "s": "POSITIVE"}, {"x": 0.99951, "y": 55, "s": "NEGATIVE"}, {"x": 0.99807, "y": 8, "s": "POSITIVE"}, {"x": 0.99357, "y": 21, "s": "NEGATIVE"}, {"x": 0.99894, "y": 0, "s": "POSITIVE"}, {"x": 0.99881, "y": 0, "s": "POSITIVE"}, {"x": 0.99629, "y": 2, "s": "POSITIVE"}, {"x": 0.99889, "y": 0, "s": "POSITIVE"}, {"x": 0.99901, "y": 1, "s": "NEGATIVE"}, {"x": 0.99881, "y": 0, "s": "POSITIVE"}, {"x": 0.99947, "y": 16, "s": "NEGATIVE"}, {"x": 0.99889, "y": 1, "s": "POSITIVE"}, {"x": 0.99888, "y": 2, "s": "POSITIVE"}, {"x": 0.98364, "y": 20, "s": "NEGATIVE"}, {"x": 0.99892, "y": 10, "s": "POSITIVE"}, {"x": 0.99951, "y": 0, "s": "NEGATIVE"}, {"x": 0.9995, "y": 7, "s": "NEGATIVE"}, {"x": 0.99837, "y": 27, "s": "POSITIVE"}, {"x": 0.99946, "y": 3, "s": "NEGATIVE"}, {"x": 0.99881, "y": 1, "s": "POSITIVE"}, {"x": 0.9987, "y": 1, "s": "POSITIVE"}, {"x": 0.99195, "y": 8, "s": "POSITIVE"}, {"x": 0.9995, "y": 2, "s": "NEGATIVE"}, {"x": 0.99946, "y": 3, "s": "NEGATIVE"}, {"x": 0.99948, "y": 22, "s": "NEGATIVE"}, {"x": 0.9995, "y": 4, "s": "NEGATIVE"}, {"x": 0.99894, "y": 24, "s": "POSITIVE"}, {"x": 0.99803, "y": 9, "s": "POSITIVE"}, {"x": 0.99952, "y": 6, "s": "NEGATIVE"}, {"x": 0.99875, "y": 2, "s": "POSITIVE"}, {"x": 0.9995, "y": 0, "s": "NEGATIVE"}, {"x": 0.99858, "y": 273, "s": "POSITIVE"}, {"x": 0.98144, "y": 1141, "s": "NEGATIVE"}, {"x": 0.99951, "y": 8, "s": "NEGATIVE"}, {"x": 0.99879, "y": 0, "s": "POSITIVE"}, {"x": 0.99873, "y": 1, "s": "POSITIVE"}, {"x": 0.99892, "y": 0, "s": "POSITIVE"}, {"x": 0.99011, "y": 0, "s": "NEGATIVE"}, {"x": 0.99857, "y": 0, "s": "POSITIVE"}, {"x": 0.99787, "y": 0, "s": "POSITIVE"}, {"x": 0.99876, "y": 2, "s": "POSITIVE"}, {"x": 0.99949, "y": 198, "s": "NEGATIVE"}, {"x": 0.9989, "y": 2, "s": "NEGATIVE"}, {"x": 0.99583, "y": 6, "s": "POSITIVE"}, {"x": 0.99867, "y": 0, "s": "POSITIVE"}, {"x": 0.99841, "y": 1, "s": "POSITIVE"}, {"x": 0.99783, "y": 5, "s": "NEGATIVE"}, {"x": 0.9988, "y": 2, "s": "POSITIVE"}, {"x": 0.99949, "y": 1, "s": "NEGATIVE"}, {"x": 0.99881, "y": 26, "s": "POSITIVE"}, {"x": 0.99865, "y": 0, "s": "POSITIVE"}], "corte": {"positivas": 510, "positivasPassam": 508, "negativas": 434, "negativasPassam": 431}, "scoreIgoneResultado": "944/944", "scoreUnicos": 818};
+
+// ---------------------------------------------------------------------------
+// helpers
+// ---------------------------------------------------------------------------
+function barras(container, itens, maximo){
+  container.innerHTML = '';
+  const max = maximo || Math.max(...itens.map(i => i.valor), 1);
+  itens.forEach(it => {
+    const linha = document.createElement('div');
+    linha.className = 'barra-l';
+    const pct = max > 0 ? (it.valor / max) * 100 : 0;
+    linha.innerHTML =
+      '<span class="rot">' + it.rotulo + '</span>' +
+      '<span class="barra-trilha"><span class="barra-preenchida ' + (it.cor||'acento-bg') +
+        '" style="width:' + Math.max(pct, 0.6) + '%"></span></span>' +
+      '<span class="valor">' + (it.legenda || it.valor) + '</span>';
+    container.appendChild(linha);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 1. sentimento
+// ---------------------------------------------------------------------------
+document.getElementById('n-total').textContent = D.total;
+document.getElementById('n-pos').textContent = D.porSentimento.POSITIVE;
+document.getElementById('n-neg').textContent = D.porSentimento.NEGATIVE;
+
+barras(document.getElementById('g-sentimento'), [
+  {rotulo:'POSITIVE', valor:D.porSentimento.POSITIVE, cor:'pos', legenda:D.porSentimento.POSITIVE},
+  {rotulo:'NEGATIVE', valor:D.porSentimento.NEGATIVE, cor:'neg', legenda:D.porSentimento.NEGATIVE},
+]);
+
+// ---------------------------------------------------------------------------
+// 2. confianca
+// ---------------------------------------------------------------------------
+document.getElementById('s-min').textContent = D.scoreMin.toFixed(3);
+document.getElementById('s-max').textContent = D.scoreMax.toFixed(3);
+
+barras(document.getElementById('g-confianca'), [
+  {rotulo:'POSITIVE', valor:D.confiancaMedia.POSITIVE, cor:'pos',
+   legenda:D.confiancaMedia.POSITIVE.toFixed(4)},
+  {rotulo:'NEGATIVE', valor:D.confiancaMedia.NEGATIVE, cor:'neg',
+   legenda:D.confiancaMedia.NEGATIVE.toFixed(4)},
+], 1);
+
+// texto do achado do corte
+document.getElementById('a-pos').textContent =
+  'de ' + D.corte.positivas + ' positivas, ' + D.corte.positivasPassam +
+  ' passam no corte (' + (D.corte.positivasPassam/D.corte.positivas*100).toFixed(1) + '%).';
+document.getElementById('a-neg').textContent =
+  D.corte.negativasPassam + ' das ' + D.corte.negativas + ' reviews NEGATIVAS também passam (' +
+  (D.corte.negativasPassam/D.corte.negativas*100).toFixed(1) + '%)';
+
+// ---------------------------------------------------------------------------
+// histograma em SVG
+// ---------------------------------------------------------------------------
+(function(){
+  const dados = D.histConfianca;
+  const W = 800, H = 240, ml = 46, mr = 12, mt = 14, mb = 34;
+  const w = W - ml - mr, h = H - mt - mb;
+  const maxN = Math.max(...dados.map(d => d.n));
+  const bw = w / dados.length;
+
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Distribuicao da confianca">';
+
+  // linhas horizontais
+  for(let i = 0; i <= 4; i++){
+    const y = mt + h - (h * i / 4);
+    svg += '<line class="eixo" x1="' + ml + '" y1="' + y + '" x2="' + (W-mr) + '" y2="' + y + '"/>';
+    svg += '<text class="rot-eixo" x="' + (ml-6) + '" y="' + (y+3) +
+           '" text-anchor="end">' + Math.round(maxN * i / 4) + '</text>';
+  }
+
+  // barras
+  dados.forEach((d, i) => {
+    const altura = maxN > 0 ? (d.n / maxN) * h : 0;
+    const x = ml + i * bw + 1;
+    const y = mt + h - altura;
+    const cor = (d.de >= 0.99) ? '#5fb87e' : '#6fa8dc';
+    svg += '<rect x="' + x + '" y="' + y + '" width="' + Math.max(bw-2,1) +
+           '" height="' + Math.max(altura,0.5) + '" fill="' + cor + '" rx="1.5"><title>' +
+           'confiança ' + d.de.toFixed(2) + ' a ' + d.ate.toFixed(2) + ': ' + d.n + ' reviews</title></rect>';
+  });
+
+  // eixo x
+  [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].forEach(v => {
+    const x = ml + ((v - 0.5) / 0.5) * w;
+    svg += '<text class="rot-eixo" x="' + x + '" y="' + (H - mb + 15) +
+           '" text-anchor="middle">' + v.toFixed(1) + '</text>';
+  });
+  svg += '<text class="rot-eixo" x="' + (ml + w/2) + '" y="' + (H - 6) +
+         '" text-anchor="middle">confiança do modelo</text>';
+
+  // linha do corte 0.8
+  const xc = ml + ((0.8 - 0.5) / 0.5) * w;
+  svg += '<line x1="' + xc + '" y1="' + mt + '" x2="' + xc + '" y2="' + (mt+h) +
+         '" stroke="#e0b860" stroke-width="1.5" stroke-dasharray="4 3"/>';
+  svg += '<text class="rot-eixo" x="' + (xc+5) + '" y="' + (mt+12) +
+         '" fill="#e0b860">corte 0,8</text>';
+
+  svg += '</svg>';
+  document.getElementById('g-hist').innerHTML = svg;
+})();
+
+// ---------------------------------------------------------------------------
+// 3. engajamento
+// ---------------------------------------------------------------------------
+const tbody = document.getElementById('t-engaj');
+['POSITIVE','NEGATIVE'].forEach(s => {
+  const e = D.engajamento[s];
+  const tr = document.createElement('tr');
+  if(s === 'NEGATIVE') tr.className = 'destaque';
+  tr.innerHTML = '<td>' + s + '</td><td>' + e.media + '</td><td>' + e.mediana +
+                 '</td><td>' + e.p90 + '</td><td>' + e.max + '</td>';
+  tbody.appendChild(tr);
+});
+
+barras(document.getElementById('g-mediana'), [
+  {rotulo:'NEGATIVE', valor:D.engajamento.NEGATIVE.mediana, cor:'neg',
+   legenda:D.engajamento.NEGATIVE.mediana},
+  {rotulo:'POSITIVE', valor:D.engajamento.POSITIVE.mediana, cor:'pos',
+   legenda:D.engajamento.POSITIVE.mediana},
+]);
+
+// ---------------------------------------------------------------------------
+// 4. por mes
+// ---------------------------------------------------------------------------
+const meses = Object.keys(D.porMes).map(k => ({
+  rotulo: k.replace('2024-','') + '/24',
+  valor: D.porMes[k],
+  cor: 'ouro-bg',
+  legenda: D.porMes[k]
+}));
+barras(document.getElementById('g-mes'), meses);
+
+// ---------------------------------------------------------------------------
+// 5. dispersao em SVG
+// ---------------------------------------------------------------------------
+(function(){
+  const pts = D.dispersao;
+  const W = 800, H = 300, ml = 46, mr = 14, mt = 14, mb = 38;
+  const w = W - ml - mr, h = H - mt - mb;
+
+  const xMin = 0.5, xMax = 1.0;
+  const yMaxLog = Math.log10(Math.max(...pts.map(p => p.y)) + 1);
+
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Dispersao confianca por marcacoes">';
+
+  // grade
+  for(let i = 0; i <= 4; i++){
+    const y = mt + h - (h * i / 4);
+    svg += '<line class="eixo" x1="' + ml + '" y1="' + y + '" x2="' + (W-mr) + '" y2="' + y + '"/>';
+    const v = Math.round(Math.pow(10, yMaxLog * i / 4) - 1);
+    svg += '<text class="rot-eixo" x="' + (ml-6) + '" y="' + (y+3) +
+           '" text-anchor="end">' + (v >= 1000 ? '1k' : v) + '</text>';
+  }
+
+  // pontos
+  pts.forEach(p => {
+    const x = ml + ((p.x - xMin) / (xMax - xMin)) * w;
+    const y = mt + h - ((Math.log10(p.y + 1)) / yMaxLog) * h;
+    const cor = p.s === 'POSITIVE' ? '#5fb87e' : '#d97070';
+    svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) +
+           '" r="2.6" fill="' + cor + '" opacity="0.7"><title>' +
+           p.s + ' · confiança ' + p.x.toFixed(3) + ' · ' + p.y + ' marcações</title></circle>';
+  });
+
+  // eixo x
+  [0.5,0.6,0.7,0.8,0.9,1.0].forEach(v => {
+    const x = ml + ((v - xMin) / (xMax - xMin)) * w;
+    svg += '<text class="rot-eixo" x="' + x + '" y="' + (H-mb+15) +
+           '" text-anchor="middle">' + v.toFixed(1) + '</text>';
+  });
+  svg += '<text class="rot-eixo" x="' + (ml+w/2) + '" y="' + (H-6) +
+         '" text-anchor="middle">confiança do modelo</text>';
+  svg += '<text class="rot-eixo" x="10" y="' + (mt+h/2) +
+         '" transform="rotate(-90 10 ' + (mt+h/2) + ')" text-anchor="middle">marcaram como útil (log)</text>';
+
+  // legenda
+  svg += '<circle cx="' + (W-mr-92) + '" cy="' + (mt+6) + '" r="3.4" fill="#5fb87e"/>';
+  svg += '<text class="rot-eixo" x="' + (W-mr-84) + '" y="' + (mt+9) + '">positiva</text>';
+  svg += '<circle cx="' + (W-mr-40) + '" cy="' + (mt+6) + '" r="3.4" fill="#d97070"/>';
+  svg += '<text class="rot-eixo" x="' + (W-mr-32) + '" y="' + (mt+9) + '">negativa</text>';
+
+  svg += '</svg>';
+  document.getElementById('g-scatter').innerHTML = svg;
+})();
+</script>
+</body>
+</html>
